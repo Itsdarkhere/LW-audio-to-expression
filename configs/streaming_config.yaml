@@ -1,0 +1,124 @@
+# Streaming Audio-to-Expression Configuration
+# Optimized for OpenAI Realtime API (word-by-word audio)
+
+# Data paths
+data:
+  raw_audio_dir: "data/raw/audio_words"  # Word-level audio chunks
+  audio2face_outputs_dir: "data/audio2face_outputs_rpm52"  # RPM 52 blendshapes (Ready Player Me order)
+  processed_dir: "data/processed"
+  train_split: 0.85
+  val_split: 0.10
+  test_split: 0.05
+
+# Audio preprocessing
+audio:
+  sample_rate: 16000
+  n_mels: 80
+  n_fft: 1024
+  hop_length: 512  # 32ms at 16kHz = 31.25fps (~30fps like NVIDIA)
+  win_length: 1024  # 64ms window (matches n_fft)
+  fmin: 0
+  fmax: 8000
+
+# Streaming configuration
+streaming:
+  # Chunk mode for training
+  # 'full' - full sentences (baseline)
+  # 'word' - word-sized chunks (20-80 frames)
+  # 'variable' - random chunk sizes
+  # 'mixed' - mix of all (RECOMMENDED)
+  chunk_mode: "mixed"
+
+  # Chunk size range (in frames at 100fps)
+  min_chunk_size: 10    # 0.1 seconds (very short words)
+  max_chunk_size: 200   # 2.0 seconds (long phrases)
+
+  # Mode distribution (if chunk_mode='mixed')
+  mode_probs:
+    full: 0.2         # 20% full sentences
+    word: 0.5         # 50% word-sized chunks
+    variable: 0.3     # 30% random chunks
+
+  # Word length distribution (frames)
+  word_lengths:
+    short: [15, 30]   # "hi", "go", "yes"
+    medium: [30, 60]  # "hello", "thank"
+    long: [60, 100]   # "wonderful", "absolutely"
+
+  # Boundary smoothing
+  smoothing_frames: 3  # Blend 3 frames at chunk boundaries
+
+# Model architecture (MUST be unidirectional for streaming)
+model:
+  input_dim: 80
+  output_dim: 52       # ARKit 52 blendshapes (iOS compatible)
+  hidden_dim: 256
+  num_layers: 4
+  dropout: 0.2
+  bidirectional: false  # MUST be false for streaming
+
+# Training
+training:
+  batch_size: 16
+  num_epochs: 50
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  gradient_clip: 1.0
+
+  # Weighted sampling (addresses data imbalance)
+  use_weighted_sampler: true  # NEW: Rebalance training data
+  sample_weighting:
+    mode: "magnitude"      # Weight by max blendshape value per sample
+    temperature: 2.5       # Aggressiveness (higher = more focus on expressive samples)
+    min_weight: 0.05       # Minimum weight for sparse samples (5% of max)
+
+  # Loss weights
+  mse_weight: 0.5       # Reduced - less emphasis on average squared error
+  velocity_weight: 0.1
+  magnitude_weight: 3.0  # DOMINANT - force model to match target magnitudes
+  under_penalty: 10.0    # AGGRESSIVE - penalize under-prediction 10x more than over-prediction
+
+  # Learning rate schedule
+  scheduler:
+    mode: 'min'
+    factor: 0.5
+    patience: 3
+    min_lr: 0.00001
+
+  # Early stopping
+  early_stopping:
+    patience: 10
+    min_delta: 0.0001
+
+# Optimization & Export
+export:
+  quantize: true
+  quantization_bits: 8
+  target_platform: "ios16"
+  compute_units: "ALL"
+
+# Experiment tracking
+experiment:
+  name: "streaming_audio2face"
+  use_wandb: false
+  tensorboard: true
+  save_top_k: 3
+
+# OpenAI TTS (for data generation)
+openai:
+  model: "tts-1-hd"
+  voices:
+    male: "onyx"
+    female: "nova"
+  languages:
+    - "en"
+    - "es"
+    - "fr"
+    - "de"
+    - "ja"
+
+# Audio2Face-3D API
+audio2face:
+  api_url: "https://build.nvidia.com/nvidia/audio2face-3d"
+  model_version: "v3.0"
+  batch_size: 8

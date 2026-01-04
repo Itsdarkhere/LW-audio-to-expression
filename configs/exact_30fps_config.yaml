@@ -1,0 +1,115 @@
+# Exact 30fps Audio-to-Expression Configuration
+# CRITICAL: hop_length=533 for EXACTLY 30fps to match NVIDIA frame rate
+# 16000 Hz / 533 = 30.02 fps ≈ 30.00 fps
+
+# Data paths
+data:
+  raw_audio_dir: "data/raw/audio"  # Fixed: correct audio directory
+  audio2face_outputs_dir: "data/audio2face_outputs_rpm52"  # NVIDIA @ 30fps
+  processed_dir: "data/processed_30fps"  # NEW: separate dir for 30fps data
+  train_split: 0.85
+  val_split: 0.10
+  test_split: 0.05
+
+# Audio preprocessing - EXACT 30fps
+audio:
+  sample_rate: 16000
+  n_mels: 80
+  n_fft: 1024
+  hop_length: 533  # EXACT 30fps: 16000/533 = 30.019 fps ≈ 30.00 fps
+  win_length: 1024
+  fmin: 0
+  fmax: 8000
+
+# Streaming configuration
+streaming:
+  chunk_mode: "mixed"
+  min_chunk_size: 10
+  max_chunk_size: 200
+  mode_probs:
+    full: 0.2
+    word: 0.5
+    variable: 0.3
+  word_lengths:
+    short: [15, 30]
+    medium: [30, 60]
+    long: [60, 100]
+  smoothing_frames: 3
+
+# Model architecture (same as previous best)
+model:
+  input_dim: 80
+  output_dim: 52
+  hidden_dim: 256
+  num_layers: 4
+  dropout: 0.2
+  bidirectional: false
+
+# Training - Moderate loss weights for 30fps
+training:
+  batch_size: 16
+  num_epochs: 100
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  gradient_clip: 1.0
+
+  # Weighted sampling
+  use_weighted_sampler: true
+  sample_weighting:
+    mode: "magnitude"
+    temperature: 2.5
+    min_weight: 0.05
+
+  # Loss weights - MODERATE (30fps frame rate fix is the real solution)
+  mse_weight: 1.0         # Increased from 0.5 - primary loss
+  velocity_weight: 0.2    # Increased from 0.1 - temporal smoothness
+  magnitude_weight: 0.5   # Reduced from 3.0 - gentle encouragement
+  under_penalty: 2.0      # Reduced from 10.0 - gentle penalty
+
+  # Learning rate schedule
+  scheduler:
+    mode: 'min'
+    factor: 0.5
+    patience: 3
+    min_lr: 0.00001
+
+  # Early stopping
+  early_stopping:
+    patience: 10
+    min_delta: 0.0001
+
+  # Checkpoint directory - NEW
+  checkpoint_dir: "models/checkpoints/30fps"
+
+# Export
+export:
+  quantize: true
+  quantization_bits: 8
+  target_platform: "ios16"
+  compute_units: "ALL"
+
+# Experiment tracking
+experiment:
+  name: "exact_30fps"
+  use_wandb: false
+  tensorboard: true
+  save_top_k: 3
+
+# OpenAI TTS
+openai:
+  model: "tts-1-hd"
+  voices:
+    male: "onyx"
+    female: "nova"
+  languages:
+    - "en"
+    - "es"
+    - "fr"
+    - "de"
+    - "ja"
+
+# Audio2Face-3D API
+audio2face:
+  api_url: "https://build.nvidia.com/nvidia/audio2face-3d"
+  model_version: "v3.0"
+  batch_size: 8

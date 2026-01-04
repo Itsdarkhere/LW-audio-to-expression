@@ -1,0 +1,87 @@
+# Lightweight Audio-to-Expression Configuration
+
+# Data paths
+data:
+  raw_audio_dir: "data/raw/audio"
+  audio2face_outputs_dir: "data/audio2face_outputs"
+  processed_dir: "data/processed"
+  train_split: 0.85
+  val_split: 0.10
+  test_split: 0.05
+
+# Audio preprocessing
+audio:
+  sample_rate: 16000
+  n_mels: 80
+  n_fft: 1024
+  hop_length: 160  # 10ms at 16kHz = 100fps
+  win_length: 400  # 25ms window
+  fmin: 0
+  fmax: 8000
+
+# Model architecture
+model:
+  input_dim: 80        # Mel bands
+  output_dim: 52       # ARKit blendshapes
+  hidden_dim: 256
+  num_layers: 4
+  dropout: 0.2
+  bidirectional: false  # Set true for better quality, false for real-time/causal
+  context_frames: 5     # Look at ±5 frames for context
+
+# Training
+training:
+  batch_size: 16
+  num_epochs: 50
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  gradient_clip: 1.0
+
+  # Loss weights
+  mse_weight: 1.0
+  velocity_weight: 0.1  # Temporal smoothness
+
+  # Learning rate schedule
+  scheduler:
+    mode: 'min'
+    factor: 0.5
+    patience: 3
+    min_lr: 0.00001
+
+  # Early stopping
+  early_stopping:
+    patience: 10
+    min_delta: 0.0001
+
+# Optimization & Export
+export:
+  quantize: true
+  quantization_bits: 8
+  target_platform: "ios16"  # ios15, ios16, macos12, etc.
+  compute_units: "ALL"  # ALL, CPU_ONLY, CPU_AND_GPU, CPU_AND_NE
+
+# Experiment tracking
+experiment:
+  name: "audio2face_student"
+  use_wandb: false  # Set to true if using Weights & Biases
+  tensorboard: true
+  save_top_k: 3  # Keep top 3 checkpoints
+
+# OpenAI TTS (for data generation)
+openai:
+  model: "tts-1-hd"  # or "tts-1" for faster/cheaper
+  voices:
+    male: "onyx"     # Options: alloy, echo, fable, onyx, nova, shimmer
+    female: "nova"
+  languages:
+    - "en"  # English
+    - "es"  # Spanish
+    - "fr"  # French
+    - "de"  # German
+    - "ja"  # Japanese
+
+# Audio2Face-3D API (if using NIM)
+audio2face:
+  api_url: "https://build.nvidia.com/nvidia/audio2face-3d"
+  model_version: "v3.0"  # or "v2.3" for regression model
+  batch_size: 8
